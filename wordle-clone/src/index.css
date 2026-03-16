@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --color-correct: #6aaa64;
+  --color-present: #c9b458;
+  --color-absent: #3a3a3c;
+  --color-game-bg: #121213;
+  --color-game-surface: #1a1a1b;
+  --color-tile-empty: #3a3a3c;
+  --color-tile-filled: #565758;
+  --color-key-bg: #818384;
+  --color-key-text: #d7dadc;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a1a1aa;
+  --color-text-muted: #71717a;
+  --color-text-faint: #52525b;
+  --color-border-primary: #27272a;
+  --color-border-secondary: #3f3f46;
+  --color-surface-button: #3f3f46;
+  --color-surface-button-hover: #52525b;
+  --color-toast-bg: #ffffff;
+  --color-toast-text: #121213;
+  --color-text-error: #f87171;
+  --color-mini-empty: #27272a;
+  --color-avatar-bg: #3f3f46;
+  --color-avatar-text: #d4d4d8;
+}
+
+html {
+  background-color: var(--color-game-bg);
+}
+
+html.light {
+  --color-game-bg: #ffffff;
+  --color-game-surface: #f4f4f5;
+  --color-tile-empty: #d4d4d8;
+  --color-tile-filled: #a1a1aa;
+  --color-key-bg: #d4d4d8;
+  --color-key-text: #18181b;
+  --color-correct: #6aaa64;
+  --color-present: #c9b458;
+  --color-absent: #787c7e;
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-muted: #71717a;
+  --color-text-faint: #a1a1aa;
+  --color-border-primary: #e4e4e7;
+  --color-border-secondary: #d4d4d8;
+  --color-surface-button: #e4e4e7;
+  --color-surface-button-hover: #d4d4d8;
+  --color-toast-bg: #18181b;
+  --color-toast-text: #ffffff;
+  --color-text-error: #dc2626;
+  --color-mini-empty: #e4e4e7;
+  --color-avatar-bg: #e4e4e7;
+  --color-avatar-text: #3f3f46;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tile flip reveal — color transitions at the midpoint while tile is edge-on */
+@keyframes flip-reveal {
+  0% {
+    transform: rotateX(0deg);
+    background-color: var(--color-game-surface);
+    border-color: var(--color-tile-filled);
+  }
+  50% {
+    transform: rotateX(90deg);
+    background-color: var(--color-game-surface);
+    border-color: var(--color-tile-filled);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(20px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-flip-reveal {
+  animation: flip-reveal 0.5s ease-in-out backwards;
+}
+
+.animate-pop {
+  animation: pop-in 0.1s ease-in-out;
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-toast {
+  animation: toast-in 0.2s ease-out forwards;
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+.animate-slide-down {
+  animation: slide-down 0.2s ease-out;
+}

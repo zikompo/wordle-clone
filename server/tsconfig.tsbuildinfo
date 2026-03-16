@@ -1,0 +1,1 @@
+{"root":["./src/index.ts","./src/types.ts","./src/routes/game.ts","./src/routes/lobby.ts","./src/services/gamelogic.ts","./src/services/lobbymanager.ts","./src/services/wordbank.ts","./src/socket/handlers.ts"],"version":"5.9.3"}
