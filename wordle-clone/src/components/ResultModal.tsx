@@ -219,16 +219,26 @@ export function ResultModal({ status, answer, guessCount, onPlayAgain, show, mul
         )}
 
         {multiplayer ? (
-          multiplayer.isHost && multiplayer.onNextRound ? (
-            <button
-              onClick={multiplayer.onNextRound}
-              className="bg-correct hover:brightness-110 text-white font-bold py-3.5 px-10 rounded-full text-base transition-all duration-200 cursor-pointer w-full"
-            >
-              Next Round
-            </button>
-          ) : (
-            <p className="text-text-muted text-sm">Waiting for host to start next round...</p>
-          )
+          <div className="flex flex-col gap-2">
+            {multiplayer.isHost && multiplayer.onNextRound ? (
+              <button
+                onClick={multiplayer.onNextRound}
+                className="bg-correct hover:brightness-110 text-white font-bold py-3.5 px-10 rounded-full text-base transition-all duration-200 cursor-pointer w-full"
+              >
+                Next Round
+              </button>
+            ) : (
+              <p className="text-text-muted text-sm">Waiting for host to start next round...</p>
+            )}
+            {onViewBoard && (
+              <button
+                onClick={onViewBoard}
+                className="bg-surface-button hover:bg-surface-button-hover text-text-secondary font-bold py-3 px-10 rounded-full text-sm transition-all duration-200 cursor-pointer w-full"
+              >
+                View Board
+              </button>
+            )}
+          </div>
         ) : (
           <div className="flex flex-col gap-2">
             <button

@@ -5,9 +5,10 @@ interface SpectateModalProps {
   localPlayerId: string;
   onSpectate: (playerId: string) => void;
   onDismiss: () => void;
+  onViewBoard?: () => void;
 }
 
-export function SpectateModal({ players, localPlayerId, onSpectate, onDismiss }: SpectateModalProps) {
+export function SpectateModal({ players, localPlayerId, onSpectate, onDismiss, onViewBoard }: SpectateModalProps) {
   const stillPlaying = players.filter(
     p => p.id !== localPlayerId && p.roundStatus === 'playing' && p.connected
   );
@@ -33,12 +34,25 @@ export function SpectateModal({ players, localPlayerId, onSpectate, onDismiss }:
               <span className="text-text-primary text-sm font-medium truncate">
                 {player.displayName}
               </span>
-              <span className="ml-auto text-text-muted text-xs">
+              <span className="ml-auto flex items-center gap-1.5 text-text-muted text-xs">
                 {player.guessCount ?? 0}/6
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
               </span>
             </button>
           ))}
         </div>
+
+        {onViewBoard && (
+          <button
+            onClick={onViewBoard}
+            className="bg-surface-button hover:bg-surface-button-hover text-text-secondary font-bold py-2.5 px-8 rounded-full text-sm transition-all duration-200 cursor-pointer w-full mb-3"
+          >
+            View My Board
+          </button>
+        )}
 
         <button
           onClick={onDismiss}

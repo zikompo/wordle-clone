@@ -80,16 +80,17 @@ export function GameScreen({
   // --- Multiplayer: spectate popup state ---
   const [spectateModalDismissed, setSpectateModalDismissed] = useState(false);
 
-  // Reset spectate dismissed when a new round starts
+  // Reset spectate dismissed and viewingBoard when a new round starts
   useEffect(() => {
     if (multiplayer && status === 'in_progress') {
       setSpectateModalDismissed(false);
+      setViewingBoard(false);
     }
   }, [multiplayer, status]);
 
   // In multiplayer, only show the result modal when the entire round is complete (all players done)
   const showModal = multiplayer
-    ? !!multiplayer.roundResults && revealingRow === null
+    ? !!multiplayer.roundResults && revealingRow === null && !viewingBoard
     : status !== 'in_progress' && revealingRow === null && !viewingBoard;
 
   // Multiplayer spectate popup: local player finished, round still going, not already spectating, not dismissed
@@ -101,6 +102,7 @@ export function GameScreen({
     && !multiplayer.roundResults
     && !multiplayer.spectating
     && !spectateModalDismissed
+    && !viewingBoard
     && playersStillPlaying.length > 0;
 
   const handlePlayAgain = () => {
@@ -177,6 +179,34 @@ export function GameScreen({
             </div>
           )}
 
+          {/* Multiplayer: "Others still playing" bar when viewing own board mid-round */}
+          {viewingBoard && multiplayer && !multiplayer.spectating && !multiplayer.roundResults && playersStillPlaying.length > 0 && (
+            <div className="flex items-center justify-center gap-3 bg-present/20 text-present text-sm font-bold py-2.5 px-4">
+              <span>Others are still playing</span>
+              <button
+                onClick={() => {
+                  setViewingBoard(false);
+                  setSpectateModalDismissed(false);
+                }}
+                className="bg-present hover:brightness-110 text-white font-bold py-1.5 px-5 rounded-full text-xs transition-all duration-200 cursor-pointer"
+              >
+                Watch
+              </button>
+            </div>
+          )}
+
+          {/* Multiplayer: "Spectate" bar when viewing board after round ends */}
+          {viewingBoard && multiplayer && multiplayer.roundResults && (
+            <div className="flex justify-center pt-3 pb-1">
+              <button
+                onClick={() => setViewingBoard(false)}
+                className="bg-correct hover:brightness-110 text-white font-bold py-2.5 px-8 rounded-full text-sm transition-all duration-200 cursor-pointer"
+              >
+                View Results
+              </button>
+            </div>
+          )}
+
           {/* Grid area — centered in available space */}
           <div className="flex-1 flex items-center justify-center p-2">
             {multiplayer?.spectating ? (
@@ -215,7 +245,7 @@ export function GameScreen({
           onNextRound: multiplayer.onNextRound,
           cumulativeScores: multiplayer.cumulativeScores ?? undefined,
         } : undefined}
-        onViewBoard={!multiplayer ? () => setViewingBoard(true) : undefined}
+        onViewBoard={() => setViewingBoard(true)}
       />
 
       {showSpectateModal && multiplayer && (
@@ -227,6 +257,10 @@ export function GameScreen({
             multiplayer.onStartSpectating?.(playerId);
           }}
           onDismiss={() => setSpectateModalDismissed(true)}
+          onViewBoard={() => {
+            setSpectateModalDismissed(true);
+            setViewingBoard(true);
+          }}
         />
       )}
     </div>
