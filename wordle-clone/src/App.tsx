@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { useGame } from './hooks/useGame';
 import { useLobby } from './hooks/useLobby';
 import { useTheme } from './hooks/useTheme';
@@ -98,114 +99,121 @@ function App() {
     setScreen('home');
   };
 
-  switch (screen) {
-    case 'home':
-      return (
-        <HomeScreen
-          onPlay={handleSoloPlay}
-          isLoading={game.isLoading}
-          onCreateLobby={handleCreateLobby}
-          onJoinLobby={handleJoinLobby}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      );
+  return (
+    <>
+      {(() => {
+        switch (screen) {
+          case 'home':
+            return (
+              <HomeScreen
+                onPlay={handleSoloPlay}
+                isLoading={game.isLoading}
+                onCreateLobby={handleCreateLobby}
+                onJoinLobby={handleJoinLobby}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+              />
+            );
 
-    case 'name-entry':
-      return (
-        <NameEntryScreen
-          onContinue={handleNameContinue}
-          onBack={handleBackToHome}
-          isLoading={lobby.isLoading}
-          error={lobby.error}
-          lobbyCode={lobbyIntentRef.current?.action === 'join' ? lobbyIntentRef.current.code : undefined}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      );
+          case 'name-entry':
+            return (
+              <NameEntryScreen
+                onContinue={handleNameContinue}
+                onBack={handleBackToHome}
+                isLoading={lobby.isLoading}
+                error={lobby.error}
+                lobbyCode={lobbyIntentRef.current?.action === 'join' ? lobbyIntentRef.current.code : undefined}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+              />
+            );
 
-    case 'lobby-waiting':
-      return lobby.lobbyCode ? (
-        <LobbyWaitingScreen
-          lobbyCode={lobby.lobbyCode}
-          players={lobby.players}
-          isHost={lobby.isHost}
-          onStartGame={lobby.startRound}
-          onLeave={handleLeaveLobbyWaiting}
-          isLoading={lobby.isLoading}
-          error={lobby.error}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onNavigateHome={handleLeaveLobbyWaiting}
-          timerConfig={lobby.timerConfig}
-          onUpdateTimerConfig={lobby.updateTimerConfig}
-        />
-      ) : (
-        <HomeScreen
-          onPlay={handleSoloPlay}
-          isLoading={game.isLoading}
-          onCreateLobby={handleCreateLobby}
-          onJoinLobby={handleJoinLobby}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-        />
-      );
+          case 'lobby-waiting':
+            return lobby.lobbyCode ? (
+              <LobbyWaitingScreen
+                lobbyCode={lobby.lobbyCode}
+                players={lobby.players}
+                isHost={lobby.isHost}
+                onStartGame={lobby.startRound}
+                onLeave={handleLeaveLobbyWaiting}
+                isLoading={lobby.isLoading}
+                error={lobby.error}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onNavigateHome={handleLeaveLobbyWaiting}
+                timerConfig={lobby.timerConfig}
+                onUpdateTimerConfig={lobby.updateTimerConfig}
+              />
+            ) : (
+              <HomeScreen
+                onPlay={handleSoloPlay}
+                isLoading={game.isLoading}
+                onCreateLobby={handleCreateLobby}
+                onJoinLobby={handleJoinLobby}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+              />
+            );
 
-    case 'multiplayer-game':
-      return (
-        <GameScreen
-          guesses={lobby.guesses}
-          currentGuess={lobby.currentGuess}
-          status={lobby.status === 'won' ? 'won' : lobby.status === 'lost' ? 'lost' : 'in_progress'}
-          answer={lobby.answer}
-          error={lobby.error}
-          shaking={lobby.shaking}
-          revealingRow={lobby.revealingRow}
-          letterStates={lobby.letterStates}
-          onKeyPress={lobby.handleKeyPress}
-          onPlayAgain={() => {}} // Handled by next round in multiplayer
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onNavigateHome={handleNavigateHome}
-          multiplayer={{
-            players: lobby.players,
-            localPlayerId: lobby.playerId!,
-            lobbyCode: lobby.lobbyCode!,
-            roundResults: lobby.roundResults,
-            isHost: lobby.isHost,
-            onNextRound: lobby.startRound,
-            cumulativeScores: lobby.cumulativeScores,
-            timerStartedAt: lobby.timerStartedAt,
-            timerDurationMs: lobby.timerConfig.durationMs,
-            serverTimeDelta: lobby.serverTimeDelta,
-            spectating: lobby.spectating,
-            onStartSpectating: lobby.startSpectating,
-            onStopSpectating: lobby.stopSpectating,
-            localPlayerFinished: lobby.status === 'won' || lobby.status === 'lost',
-            spectateRevealingRow: lobby.spectateRevealingRow,
-          }}
-        />
-      );
+          case 'multiplayer-game':
+            return (
+              <GameScreen
+                guesses={lobby.guesses}
+                currentGuess={lobby.currentGuess}
+                status={lobby.status === 'won' ? 'won' : lobby.status === 'lost' ? 'lost' : 'in_progress'}
+                answer={lobby.answer}
+                error={lobby.error}
+                shaking={lobby.shaking}
+                revealingRow={lobby.revealingRow}
+                letterStates={lobby.letterStates}
+                onKeyPress={lobby.handleKeyPress}
+                onPlayAgain={() => {}} // Handled by next round in multiplayer
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onNavigateHome={handleNavigateHome}
+                multiplayer={{
+                  players: lobby.players,
+                  localPlayerId: lobby.playerId!,
+                  lobbyCode: lobby.lobbyCode!,
+                  roundResults: lobby.roundResults,
+                  isHost: lobby.isHost,
+                  onNextRound: lobby.startRound,
+                  cumulativeScores: lobby.cumulativeScores,
+                  timerStartedAt: lobby.timerStartedAt,
+                  timerDurationMs: lobby.timerConfig.durationMs,
+                  serverTimeDelta: lobby.serverTimeDelta,
+                  spectating: lobby.spectating,
+                  onStartSpectating: lobby.startSpectating,
+                  onStopSpectating: lobby.stopSpectating,
+                  localPlayerFinished: lobby.status === 'won' || lobby.status === 'lost',
+                  spectateRevealingRow: lobby.spectateRevealingRow,
+                }}
+              />
+            );
 
-    case 'solo-game':
-      return (
-        <GameScreen
-          guesses={game.guesses}
-          currentGuess={game.currentGuess}
-          status={game.status}
-          answer={game.answer}
-          error={game.error}
-          shaking={game.shaking}
-          revealingRow={game.revealingRow}
-          letterStates={game.letterStates}
-          onKeyPress={game.handleKeyPress}
-          onPlayAgain={game.startGame}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onNavigateHome={handleNavigateHome}
-        />
-      );
-  }
+          case 'solo-game':
+            return (
+              <GameScreen
+                guesses={game.guesses}
+                currentGuess={game.currentGuess}
+                status={game.status}
+                answer={game.answer}
+                error={game.error}
+                shaking={game.shaking}
+                revealingRow={game.revealingRow}
+                letterStates={game.letterStates}
+                onKeyPress={game.handleKeyPress}
+                onPlayAgain={game.startGame}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+                onNavigateHome={handleNavigateHome}
+              />
+            );
+        }
+      })()}
+      <Analytics />
+    </>
+  );
 }
 
 export default App;
