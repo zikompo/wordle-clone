@@ -81,13 +81,6 @@ function App() {
   // If lobby goes back to round_complete → waiting for next round (stay on multiplayer-game to show results)
   // If lobby goes back to in_progress from round_complete → new round started (stay on multiplayer-game)
 
-  // Handle leaving multiplayer
-  const handleLeaveLobby = () => {
-    lobby.leaveLobby();
-    lobbyIntentRef.current = null;
-    setScreen('home');
-  };
-
   // Handle leaving from lobby-waiting (no confirmation needed)
   const handleLeaveLobbyWaiting = () => {
     lobby.leaveLobby();
