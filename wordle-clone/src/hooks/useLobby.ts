@@ -418,7 +418,7 @@ export function useLobby() {
     }
   }, [socket, isConnected, state.lobbyCode, state.playerId]);
 
-  const createLobby = useCallback(async (displayName: string) => {
+  const createLobby = useCallback(async (displayName: string): Promise<boolean> => {
     setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
       const data = await api.createLobby(displayName);
@@ -433,16 +433,18 @@ export function useLobby() {
         players: [{ id: data.playerId, displayName, connected: true }],
         isLoading: false,
       }));
+      return true;
     } catch (err) {
       setState(prev => ({
         ...prev,
         isLoading: false,
         error: err instanceof Error ? err.message : 'Failed to create lobby',
       }));
+      return false;
     }
   }, []);
 
-  const joinLobby = useCallback(async (code: string, displayName: string) => {
+  const joinLobby = useCallback(async (code: string, displayName: string): Promise<boolean> => {
     setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
       const data = await api.joinLobby(code, displayName);
@@ -458,12 +460,14 @@ export function useLobby() {
         roundNumber: data.lobby.roundNumber,
         isLoading: false,
       }));
+      return true;
     } catch (err) {
       setState(prev => ({
         ...prev,
         isLoading: false,
         error: err instanceof Error ? err.message : 'Failed to join lobby',
       }));
+      return false;
     }
   }, []);
 

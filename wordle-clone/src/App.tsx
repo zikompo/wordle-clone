@@ -58,12 +58,13 @@ function App() {
     const intent = lobbyIntentRef.current;
     if (!intent) return;
 
+    let success: boolean;
     if (intent.action === 'create') {
-      await lobby.createLobby(name);
+      success = await lobby.createLobby(name);
     } else {
-      await lobby.joinLobby(intent.code, name);
+      success = await lobby.joinLobby(intent.code, name);
     }
-    setScreen('lobby-waiting');
+    if (success) setScreen('lobby-waiting');
   };
 
   const handleBackToHome = () => {
