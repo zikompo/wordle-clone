@@ -23,11 +23,24 @@ interface ResultModalProps {
   onPlayAgain: () => void;
   show: boolean;
   multiplayer?: MultiplayerResult;
+  onViewBoard?: () => void;
 }
 
 type Tab = 'round' | 'session' | 'compare';
 
-export function ResultModal({ status, answer, guessCount, onPlayAgain, show, multiplayer }: ResultModalProps) {
+function getWinTitle(guessCount: number): string {
+  switch (guessCount) {
+    case 1: return 'Lucky';
+    case 2: return 'Genius';
+    case 3: return 'Impressive';
+    case 4: return 'Good';
+    case 5: return 'Okay';
+    case 6: return 'Phew';
+    default: return 'Impressive';
+  }
+}
+
+export function ResultModal({ status, answer, guessCount, onPlayAgain, show, multiplayer, onViewBoard }: ResultModalProps) {
   const [tab, setTab] = useState<Tab>('round');
 
   // Reset tab when modal opens
@@ -71,7 +84,7 @@ export function ResultModal({ status, answer, guessCount, onPlayAgain, show, mul
       }`}>
         {status === 'won' ? (
           <>
-            <h2 className="text-3xl font-extrabold text-text-primary mb-2">Impressive</h2>
+            <h2 className="text-3xl font-extrabold text-text-primary mb-2">{getWinTitle(guessCount)}</h2>
             <p className="text-text-secondary text-lg mb-4">
               Solved in{' '}
               <span className="text-correct font-bold">{guessCount}</span>{' '}
@@ -217,12 +230,22 @@ export function ResultModal({ status, answer, guessCount, onPlayAgain, show, mul
             <p className="text-text-muted text-sm">Waiting for host to start next round...</p>
           )
         ) : (
-          <button
-            onClick={onPlayAgain}
-            className="bg-correct hover:brightness-110 text-white font-bold py-3.5 px-10 rounded-full text-base transition-all duration-200 cursor-pointer w-full"
-          >
-            Play Again
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={onPlayAgain}
+              className="bg-correct hover:brightness-110 text-white font-bold py-3.5 px-10 rounded-full text-base transition-all duration-200 cursor-pointer w-full"
+            >
+              Play Again
+            </button>
+            {onViewBoard && (
+              <button
+                onClick={onViewBoard}
+                className="bg-surface-button hover:bg-surface-button-hover text-text-secondary font-bold py-3 px-10 rounded-full text-sm transition-all duration-200 cursor-pointer w-full"
+              >
+                View Board
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>

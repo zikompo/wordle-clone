@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { GuessGrid } from './GuessGrid';
 import { Keyboard } from './Keyboard';
 import { ResultModal } from './ResultModal';
+import { SpectateModal } from './SpectateModal';
 import { Header } from './Header';
 import { PlayerSidebar } from './PlayerSidebar';
 import { CountdownTimer } from './CountdownTimer';
@@ -72,10 +74,39 @@ export function GameScreen({
   onNavigateHome,
   multiplayer,
 }: GameScreenProps) {
+  // --- Single player: "View Board" state ---
+  const [viewingBoard, setViewingBoard] = useState(false);
+
+  // --- Multiplayer: spectate popup state ---
+  const [spectateModalDismissed, setSpectateModalDismissed] = useState(false);
+
+  // Reset spectate dismissed when a new round starts
+  useEffect(() => {
+    if (multiplayer && status === 'in_progress') {
+      setSpectateModalDismissed(false);
+    }
+  }, [multiplayer, status]);
+
   // In multiplayer, only show the result modal when the entire round is complete (all players done)
   const showModal = multiplayer
     ? !!multiplayer.roundResults && revealingRow === null
-    : status !== 'in_progress' && revealingRow === null;
+    : status !== 'in_progress' && revealingRow === null && !viewingBoard;
+
+  // Multiplayer spectate popup: local player finished, round still going, not already spectating, not dismissed
+  const playersStillPlaying = multiplayer?.players.filter(
+    p => p.id !== multiplayer.localPlayerId && p.roundStatus === 'playing' && p.connected
+  ) ?? [];
+  const showSpectateModal = multiplayer
+    && multiplayer.localPlayerFinished
+    && !multiplayer.roundResults
+    && !multiplayer.spectating
+    && !spectateModalDismissed
+    && playersStillPlaying.length > 0;
+
+  const handlePlayAgain = () => {
+    setViewingBoard(false);
+    onPlayAgain();
+  };
 
   const remainingMs = useCountdown(
     multiplayer?.timerStartedAt ?? null,
@@ -134,6 +165,18 @@ export function GameScreen({
             </div>
           )}
 
+          {/* "Play Again" bar when viewing board in single player */}
+          {viewingBoard && !multiplayer && (
+            <div className="flex justify-center pt-3 pb-1">
+              <button
+                onClick={handlePlayAgain}
+                className="bg-correct hover:brightness-110 text-white font-bold py-2.5 px-8 rounded-full text-sm transition-all duration-200 cursor-pointer"
+              >
+                Play Again
+              </button>
+            </div>
+          )}
+
           {/* Grid area — centered in available space */}
           <div className="flex-1 flex items-center justify-center p-2">
             {multiplayer?.spectating ? (
@@ -164,7 +207,7 @@ export function GameScreen({
         status={status}
         answer={answer}
         guessCount={guesses.length}
-        onPlayAgain={onPlayAgain}
+        onPlayAgain={handlePlayAgain}
         show={showModal}
         multiplayer={multiplayer ? {
           roundResults: multiplayer.roundResults ?? undefined,
@@ -172,7 +215,20 @@ export function GameScreen({
           onNextRound: multiplayer.onNextRound,
           cumulativeScores: multiplayer.cumulativeScores ?? undefined,
         } : undefined}
+        onViewBoard={!multiplayer ? () => setViewingBoard(true) : undefined}
       />
+
+      {showSpectateModal && multiplayer && (
+        <SpectateModal
+          players={multiplayer.players}
+          localPlayerId={multiplayer.localPlayerId}
+          onSpectate={(playerId) => {
+            setSpectateModalDismissed(true);
+            multiplayer.onStartSpectating?.(playerId);
+          }}
+          onDismiss={() => setSpectateModalDismissed(true)}
+        />
+      )}
     </div>
   );
 }
