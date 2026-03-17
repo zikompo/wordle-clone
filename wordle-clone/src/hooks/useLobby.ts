@@ -42,6 +42,13 @@ interface LobbyGameState {
   timerConfig: TimerConfig;
   timerStartedAt: number | null;
   serverTimeDelta: number;
+  spectating: {
+    targetPlayerId: string;
+    targetDisplayName: string;
+    guesses: GuessResult[];
+    status: PlayerRoundStatus;
+  } | null;
+  spectateRevealingRow: number | null;
 }
 
 const initialLobbyState: LobbyGameState = {
@@ -65,16 +72,18 @@ const initialLobbyState: LobbyGameState = {
   timerConfig: { enabled: false, durationMs: 120000 },
   timerStartedAt: null,
   serverTimeDelta: 0,
+  spectating: null,
+  spectateRevealingRow: null,
 };
 
 const SESSION_KEY = 'wordle_lobby_session';
 
-function saveSession(playerId: string, lobbyCode: string) {
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify({ playerId, lobbyCode }));
+function saveSession(playerId: string, lobbyCode: string, displayName: string) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ playerId, lobbyCode, displayName }));
 }
 
-function loadSession(): { playerId: string; lobbyCode: string } | null {
-  const raw = sessionStorage.getItem(SESSION_KEY);
+function loadSession(): { playerId: string; lobbyCode: string; displayName?: string } | null {
+  const raw = localStorage.getItem(SESSION_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw);
@@ -84,7 +93,7 @@ function loadSession(): { playerId: string; lobbyCode: string } | null {
 }
 
 function clearSession() {
-  sessionStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(SESSION_KEY);
 }
 
 export function useLobby() {
@@ -115,11 +124,26 @@ export function useLobby() {
     }
   }, [state.revealingRow]);
 
+  // Clear spectate revealing row after flip animation completes
+  useEffect(() => {
+    if (state.spectateRevealingRow !== null) {
+      const timer = setTimeout(() => {
+        setState(prev => ({ ...prev, spectateRevealingRow: null }));
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [state.spectateRevealingRow]);
+
   // Reconnection on mount
   useEffect(() => {
     if (!socket || !isConnected) return;
     const session = loadSession();
     if (session && !stateRef.current.playerId) {
+      setState(prev => ({
+        ...prev,
+        playerId: session.playerId,
+        displayName: session.displayName ?? prev.displayName,
+      }));
       socket.emit('reconnect_to_lobby', {
         playerId: session.playerId,
         lobbyCode: session.lobbyCode,
@@ -187,6 +211,8 @@ export function useLobby() {
         answer: null,
         revealingRow: null,
         roundResults: null,
+        spectating: null,
+        spectateRevealingRow: null,
         timerStartedAt: data.timer ? data.timer.startedAt : null,
         serverTimeDelta: data.timer ? Date.now() - data.timer.serverTime : 0,
         timerConfig: data.timer
@@ -220,6 +246,8 @@ export function useLobby() {
         roundResults: data.results,
         cumulativeScores: data.scores ?? prev.cumulativeScores,
         timerStartedAt: null,
+        spectating: null,
+        spectateRevealingRow: null,
       }));
     };
 
@@ -241,12 +269,13 @@ export function useLobby() {
       }));
     };
 
-    const onPlayerDisconnected = (data: { playerId: string }) => {
+    const onPlayerDisconnected = (data: { playerId: string; newHostId?: string }) => {
       setState(prev => ({
         ...prev,
         players: prev.players.map(p =>
           p.id === data.playerId ? { ...p, connected: false } : p
         ),
+        isHost: data.newHostId === prev.playerId ? true : prev.isHost,
       }));
     };
 
@@ -294,7 +323,56 @@ export function useLobby() {
       setState(prev => ({ ...prev, timerConfig: data.timerConfig }));
     };
 
+    const onSpectateState = (data: {
+      targetPlayerId: string;
+      targetDisplayName: string;
+      guesses: GuessResult[];
+      status: PlayerRoundStatus;
+    }) => {
+      setState(prev => ({
+        ...prev,
+        spectating: {
+          targetPlayerId: data.targetPlayerId,
+          targetDisplayName: data.targetDisplayName,
+          guesses: data.guesses,
+          status: data.status,
+        },
+      }));
+    };
+
+    const onSpectateGuess = (data: {
+      targetPlayerId: string;
+      guess: string;
+      result: LetterResult[];
+      status: PlayerRoundStatus;
+      guessCount: number;
+    }) => {
+      setState(prev => {
+        if (!prev.spectating || prev.spectating.targetPlayerId !== data.targetPlayerId) return prev;
+        return {
+          ...prev,
+          spectateRevealingRow: prev.spectating.guesses.length,
+          spectating: {
+            ...prev.spectating,
+            guesses: [...prev.spectating.guesses, { guess: data.guess, result: data.result }],
+            status: data.status,
+          },
+        };
+      });
+    };
+
+    const onSpectateEnded = () => {
+      setState(prev => ({ ...prev, spectating: null, spectateRevealingRow: null }));
+    };
+
     const onErrorMessage = (data: { error: string }) => {
+      // Clear stale session if reconnect fails (lobby no longer exists)
+      const session = loadSession();
+      if (session && !stateRef.current.lobbyCode) {
+        clearSession();
+        setState(prev => ({ ...prev, playerId: null, displayName: '', error: null, isLoading: false }));
+        return;
+      }
       setState(prev => ({ ...prev, error: data.error, isLoading: false }));
     };
 
@@ -309,6 +387,9 @@ export function useLobby() {
     socket.on('lobby_state', onLobbyState);
     socket.on('reconnect_state', onReconnectState);
     socket.on('timer_config_updated', onTimerConfigUpdated);
+    socket.on('spectate_state', onSpectateState);
+    socket.on('spectate_guess', onSpectateGuess);
+    socket.on('spectate_ended', onSpectateEnded);
     socket.on('error_message', onErrorMessage);
 
     return () => {
@@ -323,6 +404,9 @@ export function useLobby() {
       socket.off('lobby_state', onLobbyState);
       socket.off('reconnect_state', onReconnectState);
       socket.off('timer_config_updated', onTimerConfigUpdated);
+      socket.off('spectate_state', onSpectateState);
+      socket.off('spectate_guess', onSpectateGuess);
+      socket.off('spectate_ended', onSpectateEnded);
       socket.off('error_message', onErrorMessage);
     };
   }, [socket]);
@@ -338,7 +422,7 @@ export function useLobby() {
     setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
       const data = await api.createLobby(displayName);
-      saveSession(data.playerId, data.lobbyCode);
+      saveSession(data.playerId, data.lobbyCode, displayName);
       setState(prev => ({
         ...prev,
         playerId: data.playerId,
@@ -362,7 +446,7 @@ export function useLobby() {
     setState(prev => ({ ...prev, isLoading: true, error: null }));
     try {
       const data = await api.joinLobby(code, displayName);
-      saveSession(data.playerId, data.lobby.code);
+      saveSession(data.playerId, data.lobby.code, displayName);
       setState(prev => ({
         ...prev,
         playerId: data.playerId,
@@ -442,6 +526,19 @@ export function useLobby() {
     socket.emit('update_timer_config', { lobbyCode: s.lobbyCode, timerConfig: config });
   }, [socket, isConnected]);
 
+  const startSpectating = useCallback((targetPlayerId: string) => {
+    const s = stateRef.current;
+    if (!socket || !isConnected || !s.lobbyCode) return;
+    socket.emit('start_spectating', { lobbyCode: s.lobbyCode, targetPlayerId });
+  }, [socket, isConnected]);
+
+  const stopSpectating = useCallback(() => {
+    const s = stateRef.current;
+    if (!socket || !isConnected || !s.lobbyCode) return;
+    socket.emit('stop_spectating', { lobbyCode: s.lobbyCode });
+    setState(prev => ({ ...prev, spectating: null }));
+  }, [socket, isConnected]);
+
   const getLetterStates = useCallback((): Map<string, LetterState> => {
     const map = new Map<string, LetterState>();
     for (const { guess, result } of state.guesses) {
@@ -482,6 +579,8 @@ export function useLobby() {
     handleKeyPress,
     leaveLobby,
     updateTimerConfig,
+    startSpectating,
+    stopSpectating,
     showRoundResult: state.lobbyStatus === 'round_complete' && state.revealingRow === null,
   };
 }

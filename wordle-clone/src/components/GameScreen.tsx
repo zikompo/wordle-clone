@@ -7,6 +7,13 @@ import { CountdownTimer } from './CountdownTimer';
 import { useCountdown } from '../hooks/useCountdown';
 import type { GuessResult, GameStatus, LetterState, LobbyPlayer, PlayerRoundStatus, PlayerScore } from '../types';
 
+interface SpectatingState {
+  targetPlayerId: string;
+  targetDisplayName: string;
+  guesses: GuessResult[];
+  status: PlayerRoundStatus;
+}
+
 interface MultiplayerProps {
   players: LobbyPlayer[];
   localPlayerId: string;
@@ -25,6 +32,11 @@ interface MultiplayerProps {
   timerStartedAt?: number | null;
   timerDurationMs?: number;
   serverTimeDelta?: number;
+  spectating?: SpectatingState | null;
+  onStartSpectating?: (playerId: string) => void;
+  onStopSpectating?: () => void;
+  localPlayerFinished?: boolean;
+  spectateRevealingRow?: number | null;
 }
 
 interface GameScreenProps {
@@ -60,7 +72,10 @@ export function GameScreen({
   onNavigateHome,
   multiplayer,
 }: GameScreenProps) {
-  const showModal = status !== 'in_progress' && revealingRow === null;
+  // In multiplayer, only show the result modal when the entire round is complete (all players done)
+  const showModal = multiplayer
+    ? !!multiplayer.roundResults && revealingRow === null
+    : status !== 'in_progress' && revealingRow === null;
 
   const remainingMs = useCountdown(
     multiplayer?.timerStartedAt ?? null,
@@ -82,6 +97,9 @@ export function GameScreen({
           <PlayerSidebar
             players={multiplayer.players}
             localPlayerId={multiplayer.localPlayerId}
+            localPlayerFinished={multiplayer.localPlayerFinished}
+            spectatingTargetId={multiplayer.spectating?.targetPlayerId ?? null}
+            onSpectate={multiplayer.onStartSpectating}
           />
         )}
 
@@ -95,6 +113,20 @@ export function GameScreen({
             </div>
           )}
 
+          {/* Spectating banner */}
+          {multiplayer?.spectating && (
+            <div className="flex items-center justify-center gap-2 bg-present/20 text-present text-sm font-bold py-2 px-4">
+              <span>Watching {multiplayer.spectating.targetDisplayName}</span>
+              <button
+                onClick={multiplayer.onStopSpectating}
+                className="ml-2 text-text-secondary hover:text-text-primary text-lg leading-none"
+                title="Stop spectating"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {/* Countdown timer */}
           {remainingMs !== null && remainingMs > 0 && status === 'in_progress' && (
             <div className="pt-2">
@@ -104,12 +136,21 @@ export function GameScreen({
 
           {/* Grid area — centered in available space */}
           <div className="flex-1 flex items-center justify-center p-2">
-            <GuessGrid
-              guesses={guesses}
-              currentGuess={currentGuess}
-              shaking={shaking}
-              revealingRow={revealingRow}
-            />
+            {multiplayer?.spectating ? (
+              <GuessGrid
+                guesses={multiplayer.spectating.guesses}
+                currentGuess=""
+                shaking={false}
+                revealingRow={multiplayer.spectateRevealingRow ?? null}
+              />
+            ) : (
+              <GuessGrid
+                guesses={guesses}
+                currentGuess={currentGuess}
+                shaking={shaking}
+                revealingRow={revealingRow}
+              />
+            )}
           </div>
 
           {/* Keyboard pinned to bottom */}

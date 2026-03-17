@@ -188,3 +188,33 @@ export interface UpdateTimerConfigPayload {
   lobbyCode: string;
   timerConfig: TimerConfig;
 }
+
+// --- Spectating ---
+
+export interface StartSpectatingPayload {
+  lobbyCode: string;
+  targetPlayerId: string;
+}
+
+export interface StopSpectatingPayload {
+  lobbyCode: string;
+}
+
+export interface SpectateStateEvent {
+  targetPlayerId: string;
+  targetDisplayName: string;
+  guesses: GuessResult[];
+  status: PlayerRoundStatus;
+}
+
+export interface SpectateGuessEvent {
+  targetPlayerId: string;
+  guess: string;
+  result: LetterResult[];
+  status: PlayerRoundStatus;
+  guessCount: number;
+}
+
+export interface SpectateEndedEvent {
+  reason: 'target_finished' | 'target_disconnected' | 'round_ended' | 'stopped';
+}

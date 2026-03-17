@@ -26,6 +26,9 @@ const DISCONNECT_GRACE_MS = 60 * 1000;
 
 const disconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+// Map<spectatorPlayerId, targetPlayerId>
+const spectators = new Map<string, string>();
+
 function generateLobbyCode(): string {
   let code: string;
   do {
@@ -108,6 +111,7 @@ export function startRound(
   lobby.lastActivityAt = Date.now();
   lobby.roundStartedAt = Date.now();
 
+  clearSpectating(code);
   lobby.rounds.clear();
   const now = Date.now();
   for (const [pid] of lobby.players) {
@@ -265,6 +269,14 @@ export function updateTimerConfig(
   return {};
 }
 
+function pickRandomConnectedPlayer(lobbyObj: Lobby, excludeId?: string): LobbyPlayer | undefined {
+  const connected = [...lobbyObj.players.values()].filter(
+    p => p.connected && p.id !== excludeId
+  );
+  if (connected.length === 0) return undefined;
+  return connected[Math.floor(Math.random() * connected.length)];
+}
+
 export function removePlayer(playerId: string): {
   lobby?: Lobby;
   newHostId?: string;
@@ -284,6 +296,12 @@ export function removePlayer(playerId: string): {
   playerToLobby.delete(playerId);
   lobby.rounds.delete(playerId);
 
+  // Clear spectating: this player as spectator, and anyone spectating this player
+  spectators.delete(playerId);
+  for (const [sId, tId] of spectators) {
+    if (tId === playerId) spectators.delete(sId);
+  }
+
   if (lobby.players.size === 0) {
     lobbies.delete(code);
     return { lobbyDeleted: true };
@@ -291,9 +309,16 @@ export function removePlayer(playerId: string): {
 
   let newHostId: string | undefined;
   if (lobby.hostPlayerId === playerId) {
-    const firstPlayer = lobby.players.values().next().value as LobbyPlayer;
-    lobby.hostPlayerId = firstPlayer.id;
-    newHostId = firstPlayer.id;
+    const newHost = pickRandomConnectedPlayer(lobby);
+    if (newHost) {
+      lobby.hostPlayerId = newHost.id;
+      newHostId = newHost.id;
+    } else {
+      // No connected players, pick any remaining
+      const fallback = lobby.players.values().next().value as LobbyPlayer;
+      lobby.hostPlayerId = fallback.id;
+      newHostId = fallback.id;
+    }
   }
 
   // Check if round should end due to player leaving
@@ -312,7 +337,7 @@ export function removePlayer(playerId: string): {
 export function handleDisconnect(
   socketId: string,
   onExpiry: (playerId: string) => void
-): { playerId?: string; lobbyCode?: string } {
+): { playerId?: string; lobbyCode?: string; newHostId?: string } {
   const playerId = socketToPlayer.get(socketId);
   if (!playerId) return {};
 
@@ -328,6 +353,16 @@ export function handleDisconnect(
   player.connected = false;
   socketToPlayer.delete(socketId);
 
+  // If the disconnecting player is the host, immediately transfer to a random connected player
+  let newHostId: string | undefined;
+  if (lobby.hostPlayerId === playerId) {
+    const newHost = pickRandomConnectedPlayer(lobby, playerId);
+    if (newHost) {
+      lobby.hostPlayerId = newHost.id;
+      newHostId = newHost.id;
+    }
+  }
+
   // Start grace period
   const timer = setTimeout(() => {
     disconnectTimers.delete(playerId);
@@ -335,7 +370,7 @@ export function handleDisconnect(
   }, DISCONNECT_GRACE_MS);
   disconnectTimers.set(playerId, timer);
 
-  return { playerId, lobbyCode: code };
+  return { playerId, lobbyCode: code, newHostId };
 }
 
 export function handleReconnect(
@@ -363,6 +398,9 @@ export function handleReconnect(
   player.socketId = socketId;
   player.connected = true;
   socketToPlayer.set(socketId, playerId);
+
+  // Clear any stale spectating for this player
+  spectators.delete(playerId);
 
   const playerRound = lobby.rounds.get(playerId);
   return { lobby, playerRound };
@@ -437,6 +475,56 @@ export function getPlayerUpdateEvents(lobby: Lobby): PlayerUpdateEvent[] {
       guessCount: round?.guesses.length ?? 0,
     };
   });
+}
+
+export function startSpectating(
+  code: string,
+  spectatorId: string,
+  targetId: string
+): { error?: string; guesses?: GuessResult[]; status?: import('../types.js').PlayerRoundStatus; targetDisplayName?: string } {
+  const lobby = lobbies.get(code);
+  if (!lobby) return { error: 'Lobby not found' };
+  if (lobby.status !== 'in_progress') return { error: 'No round in progress' };
+
+  const spectatorRound = lobby.rounds.get(spectatorId);
+  if (!spectatorRound || (spectatorRound.status !== 'won' && spectatorRound.status !== 'lost')) {
+    return { error: 'You must finish the round before spectating' };
+  }
+
+  const targetRound = lobby.rounds.get(targetId);
+  if (!targetRound || targetRound.status !== 'playing') {
+    return { error: 'That player is not currently playing' };
+  }
+
+  const targetPlayer = lobby.players.get(targetId);
+  if (!targetPlayer) return { error: 'Player not found' };
+
+  spectators.set(spectatorId, targetId);
+  return {
+    guesses: targetRound.guesses,
+    status: targetRound.status,
+    targetDisplayName: targetPlayer.displayName,
+  };
+}
+
+export function stopSpectating(spectatorId: string): void {
+  spectators.delete(spectatorId);
+}
+
+export function getSpectatorsByTarget(targetId: string): string[] {
+  const result: string[] = [];
+  for (const [spectatorId, tId] of spectators) {
+    if (tId === targetId) result.push(spectatorId);
+  }
+  return result;
+}
+
+export function clearSpectating(code: string): void {
+  const lobby = lobbies.get(code);
+  if (!lobby) return;
+  for (const [spectatorId] of lobby.players) {
+    spectators.delete(spectatorId);
+  }
 }
 
 export function cleanupStaleLobbies(): number {

@@ -78,6 +78,15 @@ function App() {
     setScreen('multiplayer-game');
   }
 
+  // Auto-navigate on reconnect: if lobby_state arrives while on home screen
+  if (screen === 'home' && lobby.lobbyCode) {
+    if (lobby.lobbyStatus === 'waiting') {
+      setScreen('lobby-waiting');
+    } else {
+      setScreen('multiplayer-game');
+    }
+  }
+
   // If lobby goes back to round_complete → waiting for next round (stay on multiplayer-game to show results)
   // If lobby goes back to in_progress from round_complete → new round started (stay on multiplayer-game)
 
@@ -168,6 +177,11 @@ function App() {
             timerStartedAt: lobby.timerStartedAt,
             timerDurationMs: lobby.timerConfig.durationMs,
             serverTimeDelta: lobby.serverTimeDelta,
+            spectating: lobby.spectating,
+            onStartSpectating: lobby.startSpectating,
+            onStopSpectating: lobby.stopSpectating,
+            localPlayerFinished: lobby.status === 'won' || lobby.status === 'lost',
+            spectateRevealingRow: lobby.spectateRevealingRow,
           }}
         />
       );

@@ -5,10 +5,15 @@ import {
   ReconnectPayload,
   RequestNewRoundPayload,
   UpdateTimerConfigPayload,
+  StartSpectatingPayload,
+  StopSpectatingPayload,
   GuessResultEvent,
   PlayerUpdateEvent,
   RoundEndedEvent,
   RoundStartedEvent,
+  SpectateStateEvent,
+  SpectateGuessEvent,
+  SpectateEndedEvent,
 } from '../types.js';
 import * as lobby from '../services/lobbyManager.js';
 
@@ -24,6 +29,7 @@ function startTimerForLobby(
     const ld = lobby.getLobby(lobbyCode);
     if (!ld || ld.status !== 'in_progress') return;
 
+    lobby.clearSpectating(lobbyCode);
     const { allResults, scores } = lobby.forceEndRound(ld);
     const roundEndedEvent: RoundEndedEvent = {
       answer: ld.currentAnswer!,
@@ -44,6 +50,13 @@ function startTimerForLobby(
   }, durationMs);
 
   lobbyData.roundTimerId = timerId;
+}
+
+function findSocketByPlayerId(io: Server, playerId: string): Socket | undefined {
+  for (const [, s] of io.sockets.sockets) {
+    if (lobby.getPlayerIdBySocket(s.id) === playerId) return s;
+  }
+  return undefined;
 }
 
 export function registerSocketHandlers(io: Server) {
@@ -90,8 +103,34 @@ export function registerSocketHandlers(io: Server) {
         socket.to(payload.lobbyCode).emit('player_update', playerUpdate);
       }
 
+      // Notify spectators of this player's guess
+      if (lobbyData) {
+        const spectatorIds = lobby.getSpectatorsByTarget(playerId);
+        for (const spectatorId of spectatorIds) {
+          const spectatorSocket = findSocketByPlayerId(io, spectatorId);
+          if (spectatorSocket) {
+            const spectateGuess: SpectateGuessEvent = {
+              targetPlayerId: playerId,
+              guess: result.result!.guess,
+              result: result.result!.result,
+              status: result.playerRound!.status,
+              guessCount: result.playerRound!.guesses.length,
+            };
+            spectatorSocket.emit('spectate_guess', spectateGuess);
+
+            // If guessing player finished, end spectating
+            if (result.playerRound!.status !== 'playing') {
+              const ended: SpectateEndedEvent = { reason: 'target_finished' };
+              spectatorSocket.emit('spectate_ended', ended);
+              lobby.stopSpectating(spectatorId);
+            }
+          }
+        }
+      }
+
       // If round is complete, emit round_ended to everyone
       if (result.roundComplete && result.allResults && lobbyData) {
+        lobby.clearSpectating(payload.lobbyCode);
         const roundEndedEvent: RoundEndedEvent = {
           answer: lobbyData.currentAnswer!,
           results: result.allResults.map(r => {
@@ -204,19 +243,64 @@ export function registerSocketHandlers(io: Server) {
       });
     });
 
+    socket.on('start_spectating', (payload: StartSpectatingPayload) => {
+      const playerId = lobby.getPlayerIdBySocket(socket.id);
+      if (!playerId) {
+        socket.emit('error_message', { error: 'Not authenticated' });
+        return;
+      }
+
+      const result = lobby.startSpectating(payload.lobbyCode, playerId, payload.targetPlayerId);
+      if (result.error) {
+        socket.emit('error_message', { error: result.error });
+        return;
+      }
+
+      const spectateState: SpectateStateEvent = {
+        targetPlayerId: payload.targetPlayerId,
+        targetDisplayName: result.targetDisplayName!,
+        guesses: result.guesses!,
+        status: result.status!,
+      };
+      socket.emit('spectate_state', spectateState);
+    });
+
+    socket.on('stop_spectating', (_payload: StopSpectatingPayload) => {
+      const playerId = lobby.getPlayerIdBySocket(socket.id);
+      if (!playerId) return;
+
+      lobby.stopSpectating(playerId);
+      const ended: SpectateEndedEvent = { reason: 'stopped' };
+      socket.emit('spectate_ended', ended);
+    });
+
     socket.on('disconnect', () => {
-      const { playerId, lobbyCode } = lobby.handleDisconnect(socket.id, (expiredPlayerId) => {
-        const { lobby: lobbyData, newHostId, lobbyDeleted } = lobby.removePlayer(expiredPlayerId);
+      // Before handling disconnect, notify spectators of this player
+      const disconnectingPlayerId = lobby.getPlayerIdBySocket(socket.id);
+      if (disconnectingPlayerId) {
+        const spectatorIds = lobby.getSpectatorsByTarget(disconnectingPlayerId);
+        for (const spectatorId of spectatorIds) {
+          const spectatorSocket = findSocketByPlayerId(io, spectatorId);
+          if (spectatorSocket) {
+            const ended: SpectateEndedEvent = { reason: 'target_disconnected' };
+            spectatorSocket.emit('spectate_ended', ended);
+          }
+          lobby.stopSpectating(spectatorId);
+        }
+      }
+
+      const { playerId, lobbyCode, newHostId } = lobby.handleDisconnect(socket.id, (expiredPlayerId) => {
+        const { lobby: lobbyData, newHostId: removeHostId, lobbyDeleted } = lobby.removePlayer(expiredPlayerId);
         if (!lobbyDeleted && lobbyCode) {
           io.to(lobbyCode).emit('player_left', {
             playerId: expiredPlayerId,
-            newHostId,
+            newHostId: removeHostId,
           });
         }
       });
 
       if (playerId && lobbyCode) {
-        socket.to(lobbyCode).emit('player_disconnected', { playerId });
+        socket.to(lobbyCode).emit('player_disconnected', { playerId, newHostId });
       }
     });
   });
