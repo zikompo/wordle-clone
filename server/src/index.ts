@@ -12,15 +12,28 @@ const httpServer = createServer(app);
 const PORT = process.env.PORT || 3001;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
+// CLIENT_URL is a comma-separated list of allowed origins. An entry may use `*`
+// as a single-label wildcard (e.g. https://*.vercel.app) to cover preview deploys.
+const allowedOrigins: (string | RegExp)[] = CLIENT_URL.split(',')
+  .map(origin => origin.trim().replace(/\/$/, ''))
+  .filter(Boolean)
+  .map(origin =>
+    origin.includes('*')
+      ? new RegExp(
+          `^${origin.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^.]+')}$`
+        )
+      : origin
+  );
+
 const io = new Server(httpServer, {
   cors: {
-    origin: CLIENT_URL,
+    origin: allowedOrigins,
     methods: ['GET', 'POST'],
     credentials: true,
   },
 });
 
-app.use(cors({ origin: CLIENT_URL, credentials: true }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 app.use('/api/game', gameRouter);
 app.use('/api/lobby', createLobbyRouter(io));

@@ -9,4 +9,3 @@ export const KEYBOARD_ROWS = [
 
 export const LOBBY_CODE_LENGTH = 6;
 export const MAX_DISPLAY_NAME_LENGTH = 16;
-export const MAX_LOBBY_PLAYERS = 8;
