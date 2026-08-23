@@ -18,7 +18,7 @@ Frontend and backend are on separate origins. Cross-origin communication is hand
 | Variable | Purpose | Example |
 |----------|---------|---------|
 | `PORT` | Server port (auto-set by Railway) | `8080` |
-| `CLIENT_URL` | Frontend origin for CORS | `https://wordle-clone-one-xi.vercel.app` |
+| `CLIENT_URL` | Allowed frontend origins for CORS (comma-separated) | `https://wordle.zikorachinedu.com,https://*.vercel.app` |
 
 ### Frontend (Vercel)
 
@@ -26,7 +26,13 @@ Frontend and backend are on separate origins. Cross-origin communication is hand
 |----------|---------|---------|
 | `VITE_API_URL` | Backend API base URL | `https://wordle-clone-production-0957.up.railway.app` |
 
-**Important:** `VITE_API_URL` must include `https://` and must NOT have a trailing slash. `CLIENT_URL` must also have no trailing slash. Mismatches cause CORS failures.
+**Important:** `VITE_API_URL` must include `https://` and must NOT have a trailing slash.
+
+`CLIENT_URL` accepts a comma-separated list of allowed origins, so the custom domain, the
+`*.vercel.app` URL, and preview deployments can all be permitted at once. An entry may use `*`
+as a single-label wildcard — `https://*.vercel.app` matches `https://wordle-clone-abc123.vercel.app`
+but not a nested subdomain. Trailing slashes are stripped automatically; the scheme still has to
+match exactly (`https://` and `http://` are different origins).
 
 ---
 
