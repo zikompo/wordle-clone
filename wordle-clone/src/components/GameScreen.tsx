@@ -99,6 +99,7 @@ export function GameScreen({
   ) ?? [];
   const showSpectateModal = multiplayer
     && multiplayer.localPlayerFinished
+    && revealingRow === null
     && !multiplayer.roundResults
     && !multiplayer.spectating
     && !spectateModalDismissed

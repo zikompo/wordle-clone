@@ -65,8 +65,8 @@ export function LobbyWaitingScreen({
         onClick={onNavigateHome}
         className="absolute top-4 left-1/2 -translate-x-1/2 cursor-pointer hover:opacity-80 transition-opacity"
       >
-        <h1 className="text-lg font-extrabold tracking-[0.2em] text-text-primary">
-          WORDLE
+        <h1 className="text-lg font-extrabold tracking-[0.16em] text-text-primary">
+          WORDLE <span className="text-correct">ROYALE</span>
         </h1>
       </button>
 

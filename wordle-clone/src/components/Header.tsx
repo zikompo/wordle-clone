@@ -29,8 +29,8 @@ export function Header({ lobbyCode, theme, onToggleTheme, onNavigateHome }: Head
           onClick={onNavigateHome}
           className="cursor-pointer hover:opacity-80 transition-opacity"
         >
-          <h1 className="text-[1.75rem] font-extrabold tracking-[0.2em] text-text-primary">
-            WORDLE
+          <h1 className="text-[1.45rem] sm:text-[1.65rem] font-extrabold tracking-[0.16em] text-text-primary">
+            WORDLE <span className="text-correct">ROYALE</span>
           </h1>
         </button>
         <div className="absolute right-3 flex items-center gap-2">
